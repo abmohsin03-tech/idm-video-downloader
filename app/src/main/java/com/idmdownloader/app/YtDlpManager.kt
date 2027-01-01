@@ -138,6 +138,7 @@ object YtDlpManager {
         val request = YoutubeDLRequest(option.url).apply {
             addOption("-o", template)
             addOption("--no-playlist")
+            addOption("--extractor-args", "youtube:player_client=android,web")
             if (option.isAudioOnly) {
                 addOption("-x")
                 addOption("--audio-format", "mp3")

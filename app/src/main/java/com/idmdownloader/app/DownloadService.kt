@@ -17,7 +17,6 @@ class DownloadService : Service() {
     companion object {
         const val CHANNEL_ID = "streamcatch_downloads"
         const val NOTIF_ID = 1001
-        const val ACTION_UPDATE = "com.idmdownloader.app.ACTION_UPDATE"
         const val ACTION_STOP = "com.idmdownloader.app.ACTION_STOP"
 
         fun start(context: Context) {
@@ -47,7 +46,7 @@ class DownloadService : Service() {
             return START_NOT_STICKY
         }
 
-        val notif = buildNotification("Preparing download…", 0, true)
+        val notif = buildProgressNotification("Downloading…", "Preparing…", 0, true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIF_ID,
@@ -62,51 +61,91 @@ class DownloadService : Service() {
     }
 
     private fun updateNotification() {
-        val active = VideoDownloadManager.downloads.filter { it.status == DownloadStatus.DOWNLOADING }
+        val all = VideoDownloadManager.downloads
+        val active = all.filter { it.status == DownloadStatus.DOWNLOADING }
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         if (active.isEmpty()) {
             stopForeground(STOP_FOREGROUND_DETACH)
-            nm.notify(NOTIF_ID, buildNotification("Downloads complete", 100, false))
+            val latest = all.firstOrNull()
+            val finalNotif = when (latest?.status) {
+                DownloadStatus.FAILED -> buildStatusNotification(
+                    title = "Download failed",
+                    text = latest.fileName,
+                    isSuccess = false
+                )
+                DownloadStatus.COMPLETED -> buildStatusNotification(
+                    title = "Download complete",
+                    text = latest.fileName,
+                    isSuccess = true
+                )
+                else -> buildStatusNotification(
+                    title = "Bravio",
+                    text = "No active downloads",
+                    isSuccess = true
+                )
+            }
+            nm.notify(NOTIF_ID, finalNotif)
             stopSelf()
             return
         }
 
         val first = active.first()
-        val title = if (active.size == 1) first.fileName else "Downloading ${active.size} videos…"
-        val text = first.statusText
-        nm.notify(NOTIF_ID, buildNotification(text, first.progress, false, title))
+        val title = if (active.size == 1) "Downloading…" else "Downloading ${active.size} files…"
+        val text = first.statusText.replace("Downloading • ", "")
+        nm.notify(NOTIF_ID, buildProgressNotification(title, text, first.progress, first.progress == 0))
     }
 
-    private fun buildNotification(
-        contentText: String,
-        progress: Int,
-        indeterminate: Boolean,
-        title: String = "Bravio Downloader"
-    ): Notification {
+    private fun buildOpenPendingIntent(): PendingIntent {
         val openIntent = Intent(this, DownloadsActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
+        return PendingIntent.getActivity(
             this,
             0,
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
 
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+    private fun buildProgressNotification(
+        title: String,
+        contentText: String,
+        progress: Int,
+        indeterminate: Boolean
+    ): Notification {
+        val cancelIntent = Intent(this, DownloadService::class.java).apply { action = ACTION_STOP }
+        val cancelPending = PendingIntent.getService(
+            this,
+            1,
+            cancelIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_download)
             .setContentTitle(title)
             .setContentText(contentText)
-            .setContentIntent(pendingIntent)
+            .setContentIntent(buildOpenPendingIntent())
             .setOnlyAlertOnce(true)
-            .setOngoing(progress < 100)
+            .setOngoing(true)
+            .setProgress(100, progress.coerceIn(0, 100), indeterminate)
+            .addAction(0, "Cancel", cancelPending)
+            .build()
+    }
 
-        if (progress < 100) {
-            builder.setProgress(100, progress.coerceIn(0, 100), indeterminate)
-        } else {
-            builder.setProgress(0, 0, false).setAutoCancel(true)
-        }
-
-        return builder.build()
+    private fun buildStatusNotification(
+        title: String,
+        text: String,
+        isSuccess: Boolean
+    ): Notification {
+        val icon = if (isSuccess) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(icon)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(buildOpenPendingIntent())
+            .setAutoCancel(true)
+            .setOngoing(false)
+            .build()
     }
 
     private fun createChannel() {
