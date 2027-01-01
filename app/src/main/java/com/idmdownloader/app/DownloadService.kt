@@ -82,7 +82,7 @@ class DownloadService : Service() {
         contentText: String,
         progress: Int,
         indeterminate: Boolean,
-        title: String = "StreamCatch Downloader"
+        title: String = "Bravio Downloader"
     ): Notification {
         val openIntent = Intent(this, DownloadsActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(

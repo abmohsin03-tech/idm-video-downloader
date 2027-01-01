@@ -1,10 +1,16 @@
 package com.idmdownloader.app
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -14,10 +20,20 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.ImageButton
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.button.MaterialButton
 import com.idmdownloader.app.databinding.ActivityMainBinding
 import java.net.URLEncoder
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
 class MainActivity : AppCompatActivity() {
@@ -28,24 +44,66 @@ class MainActivity : AppCompatActivity() {
     private var currentPageUrl: String = ""
     private var bannerDismissedForPage = false
 
+    private data class BrowserTab(
+        val id: String = UUID.randomUUID().toString(),
+        var title: String = "New Tab",
+        var url: String = "https://www.google.com"
+    )
+
+    private val tabs = mutableListOf<BrowserTab>()
+    private var activeTabIndex = 0
+
+    private val notifPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
+    private val prefs by lazy {
+        getSharedPreferences("bravio_prefs", Context.MODE_PRIVATE)
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
+        val isDark = prefs.getBoolean("dark_mode", false)
+        AppCompatDelegate.setDefaultNightMode(
+            if (isDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+        )
+
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        requestNotificationPermissionIfNeeded()
         setupWebView()
         setupControls()
         setupBackNavigation()
 
         val sharedUrl = extractSharedUrl(intent)
-        loadInput(sharedUrl ?: "https://www.google.com")
+        val initialUrl = sharedUrl ?: "https://www.google.com"
+        tabs.add(BrowserTab(title = "Google", url = initialUrl))
+        activeTabIndex = 0
+        updateTabCount()
+        loadInput(initialUrl)
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val sharedUrl = extractSharedUrl(intent)
         if (!sharedUrl.isNullOrBlank()) {
+            tabs.add(BrowserTab(title = "Shared Link", url = sharedUrl))
+            activeTabIndex = tabs.lastIndex
+            updateTabCount()
             loadInput(sharedUrl)
         }
     }
@@ -89,6 +147,7 @@ class MainActivity : AppCompatActivity() {
             override fun onReceivedTitle(view: WebView?, title: String?) {
                 if (!title.isNullOrBlank()) {
                     currentPageTitle = title
+                    tabs.getOrNull(activeTabIndex)?.title = title
                 }
             }
         }
@@ -98,6 +157,7 @@ class MainActivity : AppCompatActivity() {
                 super.onPageStarted(view, url, favicon)
                 if (!url.isNullOrBlank()) {
                     currentPageUrl = url
+                    tabs.getOrNull(activeTabIndex)?.url = url
                     binding.etUrl.setText(url)
                     detectedVideos.clear()
                     bannerDismissedForPage = false
@@ -139,8 +199,26 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        binding.btnClearUrl.setOnClickListener {
+            binding.etUrl.text?.clear()
+            binding.etUrl.requestFocus()
+        }
+
         binding.btnHome.setOnClickListener {
             loadInput("https://www.google.com")
+        }
+
+        binding.btnThemeToggle.setOnClickListener {
+            val currentlyDark = prefs.getBoolean("dark_mode", false)
+            val nextDark = !currentlyDark
+            prefs.edit().putBoolean("dark_mode", nextDark).apply()
+            AppCompatDelegate.setDefaultNightMode(
+                if (nextDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+            )
+        }
+
+        binding.btnTabs.setOnClickListener {
+            showTabsSheet()
         }
 
         binding.btnRefresh.setOnClickListener {
@@ -161,6 +239,56 @@ class MainActivity : AppCompatActivity() {
             bannerDismissedForPage = true
             binding.downloadBanner.visibility = View.GONE
         }
+    }
+
+    private fun updateTabCount() {
+        binding.tvTabCount.text = tabs.size.toString()
+    }
+
+    private fun showTabsSheet() {
+        val dialog = BottomSheetDialog(this)
+        val view = LayoutInflater.from(this).inflate(R.layout.bottom_sheet_tabs, null)
+        dialog.setContentView(view)
+
+        val rvTabs = view.findViewById<RecyclerView>(R.id.rvTabs)
+        rvTabs.layoutManager = LinearLayoutManager(this)
+
+        lateinit var adapter: TabsAdapter
+        adapter = TabsAdapter(
+            tabs = tabs,
+            activeIndex = activeTabIndex,
+            onSelect = { index ->
+                activeTabIndex = index
+                loadInput(tabs[index].url)
+                dialog.dismiss()
+            },
+            onClose = { index ->
+                if (tabs.size <= 1) {
+                    tabs[0].title = "Google"
+                    tabs[0].url = "https://www.google.com"
+                    activeTabIndex = 0
+                    loadInput("https://www.google.com")
+                } else {
+                    tabs.removeAt(index)
+                    if (activeTabIndex >= tabs.size) activeTabIndex = tabs.lastIndex
+                    loadInput(tabs[activeTabIndex].url)
+                }
+                updateTabCount()
+                adapter.updateActive(activeTabIndex)
+                adapter.notifyDataSetChanged()
+            }
+        )
+        rvTabs.adapter = adapter
+
+        view.findViewById<MaterialButton>(R.id.btnNewTab).setOnClickListener {
+            tabs.add(BrowserTab(title = "Google", url = "https://www.google.com"))
+            activeTabIndex = tabs.lastIndex
+            updateTabCount()
+            loadInput("https://www.google.com")
+            dialog.dismiss()
+        }
+
+        dialog.show()
     }
 
     private fun setupBackNavigation() {
@@ -189,12 +317,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun isLikelyVideoUrl(url: String): Boolean {
         val lower = url.lowercase().substringBefore("?")
-        if (lower.endsWith(".m3u8") || lower.endsWith(".mp4") || lower.endsWith(".webm") ||
+        return lower.endsWith(".m3u8") || lower.endsWith(".mp4") || lower.endsWith(".webm") ||
             lower.endsWith(".mov") || lower.endsWith(".m4v")
-        ) {
-            return true
-        }
-        return false
     }
 
     private fun registerDetectedVideo(
@@ -224,7 +348,7 @@ class MainActivity : AppCompatActivity() {
             binding.downloadBanner.visibility = View.GONE
             return
         }
-        binding.tvBannerTitle.text = "Video ready to download"
+        binding.tvBannerTitle.text = getString(R.string.download_this_video)
         binding.tvBannerSubtitle.text = "Up to 1080p • Audio Only available"
         binding.downloadBanner.visibility = View.VISIBLE
     }
@@ -258,5 +382,39 @@ class MainActivity : AppCompatActivity() {
                 registerDetectedVideo(src, cookie, ua, currentPageUrl)
             }
         }
+    }
+
+    private class TabsAdapter(
+        private val tabs: List<BrowserTab>,
+        private var activeIndex: Int,
+        private val onSelect: (Int) -> Unit,
+        private val onClose: (Int) -> Unit
+    ) : RecyclerView.Adapter<TabsAdapter.VH>() {
+
+        fun updateActive(newIndex: Int) {
+            activeIndex = newIndex
+        }
+
+        class VH(v: View) : RecyclerView.ViewHolder(v) {
+            val title: TextView = v.findViewById(R.id.tvTabTitle)
+            val url: TextView = v.findViewById(R.id.tvTabUrl)
+            val close: ImageButton = v.findViewById(R.id.btnCloseTab)
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val v = LayoutInflater.from(parent.context).inflate(R.layout.item_tab, parent, false)
+            return VH(v)
+        }
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            val tab = tabs[position]
+            val prefix = if (position == activeIndex) "● " else ""
+            holder.title.text = "$prefix${tab.title}"
+            holder.url.text = tab.url
+            holder.itemView.setOnClickListener { onSelect(position) }
+            holder.close.setOnClickListener { onClose(position) }
+        }
+
+        override fun getItemCount(): Int = tabs.size
     }
 }

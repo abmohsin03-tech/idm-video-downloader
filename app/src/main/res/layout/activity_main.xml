@@ -3,86 +3,132 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF">
+    android:background="@color/browser_bg">
 
     <!-- Chrome-style Top Omnibox Bar -->
     <LinearLayout
         android:id="@+id/topBar"
         android:layout_width="0dp"
         android:layout_height="56dp"
-        android:background="#FFFFFF"
+        android:background="@color/browser_toolbar"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="8dp"
+        android:paddingHorizontal="6dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageButton
             android:id="@+id/btnHome"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Home"
-            android:padding="7dp"
-            android:src="@drawable/ic_home" />
+            android:padding="6dp"
+            android:src="@drawable/ic_home"
+            app:tint="@color/icon_tint" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="40dp"
-            android:layout_marginHorizontal="6dp"
+            android:layout_marginHorizontal="4dp"
             android:layout_weight="1"
             android:background="@drawable/bg_omnibox"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="12dp">
+            android:paddingStart="10dp"
+            android:paddingEnd="4dp">
 
             <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
+                android:layout_width="15dp"
+                android:layout_height="15dp"
                 android:contentDescription="Secure"
-                android:src="@drawable/ic_lock" />
+                android:src="@drawable/ic_lock"
+                app:tint="@color/text_secondary" />
 
             <EditText
                 android:id="@+id/etUrl"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:background="@android:color/transparent"
                 android:hint="@string/url_hint"
                 android:imeOptions="actionGo"
                 android:inputType="textUri"
                 android:singleLine="true"
-                android:textColor="#1F2937"
-                android:textColorHint="#6B7280"
-                android:textSize="14sp" />
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="13.5sp" />
+
+            <ImageButton
+                android:id="@+id/btnClearUrl"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Clear URL"
+                android:padding="5dp"
+                android:src="@drawable/ic_clear"
+                app:tint="@color/text_secondary" />
         </LinearLayout>
 
         <ImageButton
+            android:id="@+id/btnThemeToggle"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Toggle Dark Mode"
+            android:padding="6dp"
+            android:src="@drawable/ic_dark_mode"
+            app:tint="@color/icon_tint" />
+
+        <FrameLayout
+            android:id="@+id/btnTabs"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true">
+
+            <TextView
+                android:id="@+id/tvTabCount"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_tab_count"
+                android:gravity="center"
+                android:text="1"
+                android:textColor="@color/icon_tint"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </FrameLayout>
+
+        <ImageButton
             android:id="@+id/btnRefresh"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Refresh"
-            android:padding="7dp"
-            android:src="@drawable/ic_refresh" />
+            android:padding="6dp"
+            android:src="@drawable/ic_refresh"
+            app:tint="@color/icon_tint" />
 
         <ImageButton
             android:id="@+id/btnDownloads"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Downloads"
-            android:padding="7dp"
-            android:src="@drawable/ic_download" />
+            android:padding="6dp"
+            android:src="@drawable/ic_download"
+            app:tint="@color/primary" />
     </LinearLayout>
 
     <View
         android:id="@+id/topDivider"
         android:layout_width="0dp"
         android:layout_height="1dp"
-        android:background="#E5E7EB"
+        android:background="@color/divider"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/topBar" />
@@ -94,7 +140,7 @@
         android:layout_height="2.5dp"
         android:indeterminate="false"
         android:max="100"
-        android:progressTint="#2563EB"
+        android:progressTint="@color/primary"
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -109,7 +155,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/progressBar" />
 
-    <!-- Sleek Modern Floating Download Banner -->
+    <!-- Theme-Matched Modern Floating Download Banner -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/downloadBanner"
         android:layout_width="0dp"
@@ -119,14 +165,14 @@
         android:clickable="true"
         android:focusable="true"
         android:visibility="gone"
-        app:cardBackgroundColor="#0F172A"
+        app:cardBackgroundColor="@color/banner_surface"
         app:cardCornerRadius="20dp"
-        app:cardElevation="12dp"
+        app:cardElevation="10dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:strokeColor="#334155"
-        app:strokeWidth="1dp">
+        app:strokeColor="@color/banner_stroke"
+        app:strokeWidth="1.2dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -140,7 +186,7 @@
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:background="@drawable/bg_badge"
-                android:backgroundTint="#10B981">
+                android:backgroundTint="@color/accent">
 
                 <ImageView
                     android:layout_width="22dp"
@@ -162,8 +208,8 @@
                     android:id="@+id/tvBannerTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Video ready to download"
-                    android:textColor="#FFFFFF"
+                    android:text="@string/download_this_video"
+                    android:textColor="@color/banner_text"
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
@@ -172,7 +218,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Up to 1080p • Audio Only available"
-                    android:textColor="#94A3B8"
+                    android:textColor="@color/banner_subtext"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -180,9 +226,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_badge"
-                android:backgroundTint="#2563EB"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="6dp"
+                android:backgroundTint="@color/primary"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="7dp"
                 android:text="Get"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp"
@@ -192,11 +238,11 @@
                 android:id="@+id/btnCloseBanner"
                 android:layout_width="30dp"
                 android:layout_height="30dp"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="4dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Close banner"
-                android:src="@android:drawable/ic_menu_close_clear_cancel"
-                app:tint="#64748B" />
+                android:src="@drawable/ic_clear"
+                app:tint="@color/banner_close" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

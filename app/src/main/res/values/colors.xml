@@ -1,11 +1,19 @@
 <resources>
-    <color name="primary">#1565C0</color>
-    <color name="primary_dark">#0D47A1</color>
-    <color name="accent">#00B0FF</color>
-    <color name="bg_light">#F5F7FA</color>
+    <color name="primary">#2563EB</color>
+    <color name="primary_dark">#1D4ED8</color>
+    <color name="accent">#10B981</color>
+    <color name="bg_light">#F8FAFC</color>
     <color name="surface">#FFFFFF</color>
-    <color name="banner_bg">#111827</color>
-    <color name="banner_accent">#10B981</color>
+    <color name="browser_bg">#FFFFFF</color>
+    <color name="browser_toolbar">#FFFFFF</color>
+    <color name="omnibox_bg">#F1F3F4</color>
+    <color name="divider">#E5E7EB</color>
+    <color name="banner_surface">#FFFFFF</color>
+    <color name="banner_stroke">#E2E8F0</color>
+    <color name="banner_text">#0F172A</color>
+    <color name="banner_subtext">#64748B</color>
+    <color name="banner_close">#64748B</color>
+    <color name="icon_tint">#374151</color>
     <color name="text_primary">#111827</color>
     <color name="text_secondary">#6B7280</color>
     <color name="danger">#DC2626</color>
