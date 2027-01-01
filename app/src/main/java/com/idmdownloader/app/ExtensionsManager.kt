@@ -161,7 +161,7 @@ object ExtensionsManager {
                     if (window.__bravioAdblock) return;
                     window.__bravioAdblock = true;
                     var style = document.createElement('style');
-                    style.innerHTML = '.ytp-ad-module, .ytp-ad-overlay-container, ytd-ad-slot-renderer, [id*="google_ads"], .ad-container, .adsbygoogle { display: none !important; }';
+                    style.innerHTML = '.ytp-ad-module, .ytp-ad-overlay-container, ytd-ad-slot-renderer, ytm-ad-slot-renderer, ytm-promoted-sparkles-web-renderer, ytm-companion-slot-renderer, ytm-statement-banner-renderer, ytm-promoted-video-renderer, [id*="google_ads"], .ad-container, .adsbygoogle { display: none !important; }';
                     document.documentElement.appendChild(style);
                     setInterval(function() {
                         var skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-skip-ad-button, .ytp-ad-skip-button-modern');

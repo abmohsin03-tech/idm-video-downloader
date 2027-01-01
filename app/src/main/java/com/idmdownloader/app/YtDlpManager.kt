@@ -165,9 +165,6 @@ object YtDlpManager {
             addOption("--fragment-retries", "5")
             addOption("--referer", option.referer ?: option.url)
             addOption("--user-agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36")
-            if (isYouTube) {
-                addOption("--extractor-args", "youtube:player_client=android,web")
-            }
             if (option.isAudioOnly) {
                 addOption("-x")
                 addOption("--audio-format", "mp3")

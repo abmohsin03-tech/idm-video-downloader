@@ -66,7 +66,8 @@ class DownloadService : Service() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         if (active.isEmpty()) {
-            stopForeground(STOP_FOREGROUND_DETACH)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            nm.cancel(NOTIF_ID)
             val latest = all.firstOrNull()
             val finalNotif = when (latest?.status) {
                 DownloadStatus.FAILED -> buildStatusNotification(
@@ -79,13 +80,11 @@ class DownloadService : Service() {
                     text = latest.fileName,
                     isSuccess = true
                 )
-                else -> buildStatusNotification(
-                    title = "Bravio",
-                    text = "No active downloads",
-                    isSuccess = true
-                )
+                else -> null
             }
-            nm.notify(NOTIF_ID, finalNotif)
+            if (finalNotif != null) {
+                nm.notify(NOTIF_ID + 1, finalNotif)
+            }
             stopSelf()
             return
         }

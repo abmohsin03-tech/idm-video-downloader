@@ -195,6 +195,10 @@ class MainActivity : AppCompatActivity() {
                 binding.swipeRefresh.isRefreshing = false
                 CookieManager.getInstance().flush()
                 injectVideoDetectorJs()
+                val extJs = ExtensionsManager.buildInjectionScript(this@MainActivity)
+                if (extJs.isNotBlank()) {
+                    binding.webView.evaluateJavascript(extJs, null)
+                }
             }
 
             override fun shouldInterceptRequest(
