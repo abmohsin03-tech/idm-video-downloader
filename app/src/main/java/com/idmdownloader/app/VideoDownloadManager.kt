@@ -154,45 +154,137 @@ object VideoDownloadManager {
         }
     }
 
-    private fun downloadDirect(context: Context, item: DownloadItem, option: QualityOption) {
+    private suspend fun downloadDirect(context: Context, item: DownloadItem, option: QualityOption) {
+        var totalBytes = -1L
+        var supportsRanges = false
+
+        try {
+            val headReq = buildRequest(option.url, option.cookie, option.userAgent, option.referer)
+                .newBuilder().head().build()
+            httpClient.newCall(headReq).execute().use { res ->
+                if (res.isSuccessful) {
+                    totalBytes = res.header("Content-Length")?.toLongOrNull() ?: -1L
+                    supportsRanges = res.header("Accept-Ranges")?.contains("bytes", ignoreCase = true) == true
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        // IDM-style 8-connection parallel HTTP Range download for files >= 2 MB
+        if (supportsRanges && totalBytes >= 2L * 1024 * 1024) {
+            val parts = 8
+            val partSize = totalBytes / parts
+            val tempFiles = Array(parts) { idx ->
+                File(context.cacheDir, "bravio_part_${System.currentTimeMillis()}_$idx.tmp")
+            }
+            val downloaded = AtomicLong(0L)
+            val lastReport = AtomicLong(0L)
+            val startTime = System.currentTimeMillis()
+
+            try {
+                coroutineScope {
+                    (0 until parts).map { idx ->
+                        async(Dispatchers.IO) {
+                            val start = idx * partSize
+                            val end = if (idx == parts - 1) totalBytes - 1 else (start + partSize - 1)
+                            val rangeReq = buildRequest(option.url, option.cookie, option.userAgent, option.referer)
+                                .newBuilder()
+                                .header("Range", "bytes=$start-$end")
+                                .build()
+                            httpClient.newCall(rangeReq).execute().use { res ->
+                                if (!res.isSuccessful) {
+                                    throw IllegalStateException("Part ${idx + 1} HTTP ${res.code}")
+                                }
+                                val body = res.body ?: throw IllegalStateException("Empty body")
+                                BufferedOutputStream(FileOutputStream(tempFiles[idx]), 256 * 1024).use { out ->
+                                    body.byteStream().use { input ->
+                                        val buffer = ByteArray(256 * 1024)
+                                        while (true) {
+                                            val read = input.read(buffer)
+                                            if (read == -1) break
+                                            out.write(buffer, 0, read)
+                                            val done = downloaded.addAndGet(read.toLong())
+                                            val now = System.currentTimeMillis()
+                                            val prev = lastReport.get()
+                                            if (now - prev > 250 || done == totalBytes) {
+                                                lastReport.set(now)
+                                                val elapsedSec = ((now - startTime) / 1000.0).coerceAtLeast(0.1)
+                                                val speed = formatBytes((done / elapsedSec).toLong()) + "/s"
+                                                val pct = ((done * 100) / totalBytes).toInt().coerceIn(0, 100)
+                                                item.progress = pct
+                                                item.statusText = "Downloading • $pct% • $speed (${formatBytes(done)} / ${formatBytes(totalBytes)})"
+                                                notifyListeners()
+                                            }
+                                        }
+                                    }
+                                    out.flush()
+                                }
+                            }
+                        }
+                    }.awaitAll()
+                }
+
+                val (outputStream, savedUri) = createOutputStream(context, item.fileName, item.savedMimeType)
+                item.savedUri = savedUri
+                BufferedOutputStream(outputStream, 256 * 1024).use { out ->
+                    for (partFile in tempFiles) {
+                        partFile.inputStream().use { it.copyTo(out, 256 * 1024) }
+                    }
+                    out.flush()
+                }
+                item.progress = 100
+                item.status = DownloadStatus.COMPLETED
+                item.statusText = "Completed • ${formatBytes(totalBytes)} • Downloads/Bravio"
+                notifyListeners()
+                return
+            } finally {
+                tempFiles.forEach { try { it.delete() } catch (_: Exception) {} }
+            }
+        }
+
+        // Fallback: single-stream with 256 KB buffer and live MB/s speed
         val req = buildRequest(option.url, option.cookie, option.userAgent, option.referer)
         httpClient.newCall(req).execute().use { response ->
             if (!response.isSuccessful) {
                 throw IllegalStateException("HTTP ${response.code}")
             }
             val body = response.body ?: throw IllegalStateException("Empty response body")
-            val totalBytes = body.contentLength()
+            val contentLen = body.contentLength()
             val (outputStream, savedUri) = createOutputStream(context, item.fileName, item.savedMimeType)
             item.savedUri = savedUri
 
-            outputStream.use { out ->
+            val startTime = System.currentTimeMillis()
+            BufferedOutputStream(outputStream, 256 * 1024).use { out ->
                 body.byteStream().use { input ->
-                    val buffer = ByteArray(16 * 1024)
-                    var downloaded = 0L
+                    val buffer = ByteArray(256 * 1024)
+                    var done = 0L
                     var lastReport = 0L
                     while (true) {
                         val read = input.read(buffer)
                         if (read == -1) break
                         out.write(buffer, 0, read)
-                        downloaded += read
+                        done += read
                         val now = System.currentTimeMillis()
                         if (now - lastReport > 250) {
                             lastReport = now
-                            if (totalBytes > 0) {
-                                val pct = ((downloaded * 100) / totalBytes).toInt().coerceIn(0, 100)
+                            val elapsedSec = ((now - startTime) / 1000.0).coerceAtLeast(0.1)
+                            val speed = formatBytes((done / elapsedSec).toLong()) + "/s"
+                            if (contentLen > 0) {
+                                val pct = ((done * 100) / contentLen).toInt().coerceIn(0, 100)
                                 item.progress = pct
-                                item.statusText = "Downloading • $pct% (${formatBytes(downloaded)} / ${formatBytes(totalBytes)})"
+                                item.statusText = "Downloading • $pct% • $speed (${formatBytes(done)} / ${formatBytes(contentLen)})"
                             } else {
-                                item.statusText = "Downloading • ${formatBytes(downloaded)}"
+                                item.statusText = "Downloading • $speed (${formatBytes(done)})"
                             }
                             notifyListeners()
                         }
                     }
                 }
+                out.flush()
             }
             item.progress = 100
             item.status = DownloadStatus.COMPLETED
-            item.statusText = "Completed • Saved in Downloads/StreamCatch"
+            item.statusText = "Completed • Downloads/Bravio"
             notifyListeners()
         }
     }
