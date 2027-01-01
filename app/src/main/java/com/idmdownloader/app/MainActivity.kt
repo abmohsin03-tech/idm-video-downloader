@@ -367,6 +367,7 @@ class MainActivity : AppCompatActivity() {
             (function() {
                 if (window.__bravioVidScan) return;
                 window.__bravioVidScan = true;
+                var lastHref = location.href;
                 function report(src) {
                     if (!src) return;
                     if (src.startsWith('http://') || src.startsWith('https://')) {
@@ -374,6 +375,10 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 function scan() {
+                    if (location.href !== lastHref) {
+                        lastHref = location.href;
+                        window.StreamCatchBridge.onUrlChanged(lastHref);
+                    }
                     var vids = document.querySelectorAll('video, source');
                     for (var i = 0; i < vids.length; i++) {
                         var v = vids[i];
@@ -390,13 +395,26 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 scan();
-                setInterval(scan, 2000);
+                setInterval(scan, 1000);
             })();
         """.trimIndent()
         binding.webView.evaluateJavascript(js, null)
     }
 
     inner class VideoJsBridge {
+        @JavascriptInterface
+        fun onUrlChanged(newUrl: String) {
+            runOnUiThread {
+                if (newUrl.isNotBlank() && newUrl != currentPageUrl) {
+                    currentPageUrl = newUrl
+                    tabs.getOrNull(activeTabIndex)?.url = newUrl
+                    binding.etUrl.setText(newUrl)
+                    bannerDismissedForPage = false
+                    updateBanner()
+                }
+            }
+        }
+
         @JavascriptInterface
         fun onVideoFound(src: String) {
             if (isLikelyVideoUrl(src)) {
