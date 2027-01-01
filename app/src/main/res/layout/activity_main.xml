@@ -3,76 +3,102 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_light">
+    android:background="#FFFFFF">
 
+    <!-- Chrome-style Top Omnibox Bar -->
     <LinearLayout
         android:id="@+id/topBar"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:background="@color/surface"
-        android:elevation="4dp"
+        android:layout_height="56dp"
+        android:background="#FFFFFF"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="8dp"
+        android:paddingHorizontal="8dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageButton
-            android:id="@+id/btnBack"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:id="@+id/btnHome"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Back"
-            android:src="@android:drawable/ic_media_previous"
-            app:tint="@color/text_primary" />
+            android:contentDescription="Home"
+            android:padding="7dp"
+            android:src="@drawable/ic_home" />
 
-        <EditText
-            android:id="@+id/etUrl"
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="40dp"
             android:layout_marginHorizontal="6dp"
             android:layout_weight="1"
-            android:background="@android:drawable/editbox_background_normal"
-            android:hint="@string/url_hint"
-            android:imeOptions="actionGo"
-            android:inputType="textUri"
-            android:paddingHorizontal="12dp"
-            android:singleLine="true"
-            android:textColor="@color/text_primary"
-            android:textSize="14sp" />
+            android:background="@drawable/bg_omnibox"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:contentDescription="Secure"
+                android:src="@drawable/ic_lock" />
+
+            <EditText
+                android:id="@+id/etUrl"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@android:color/transparent"
+                android:hint="@string/url_hint"
+                android:imeOptions="actionGo"
+                android:inputType="textUri"
+                android:singleLine="true"
+                android:textColor="#1F2937"
+                android:textColorHint="#6B7280"
+                android:textSize="14sp" />
+        </LinearLayout>
 
         <ImageButton
             android:id="@+id/btnRefresh"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Refresh"
-            android:src="@android:drawable/ic_popup_sync"
-            app:tint="@color/text_primary" />
+            android:padding="7dp"
+            android:src="@drawable/ic_refresh" />
 
         <ImageButton
             android:id="@+id/btnDownloads"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Downloads"
-            android:src="@android:drawable/stat_sys_download"
-            app:tint="@color/primary" />
+            android:padding="7dp"
+            android:src="@drawable/ic_download" />
     </LinearLayout>
+
+    <View
+        android:id="@+id/topDivider"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:background="#E5E7EB"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/topBar" />
 
     <ProgressBar
         android:id="@+id/progressBar"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="0dp"
-        android:layout_height="3dp"
+        android:layout_height="2.5dp"
         android:indeterminate="false"
         android:max="100"
-        android:progressTint="@color/accent"
+        android:progressTint="#2563EB"
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/topBar" />
+        app:layout_constraintTop_toBottomOf="@id/topDivider" />
 
     <WebView
         android:id="@+id/webView"
@@ -83,37 +109,47 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/progressBar" />
 
+    <!-- Sleek Modern Floating Download Banner -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/downloadBanner"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_margin="16dp"
+        android:layout_marginHorizontal="14dp"
+        android:layout_marginBottom="16dp"
         android:clickable="true"
         android:focusable="true"
         android:visibility="gone"
-        app:cardBackgroundColor="@color/banner_bg"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="10dp"
+        app:cardBackgroundColor="#0F172A"
+        app:cardCornerRadius="20dp"
+        app:cardElevation="12dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:strokeColor="@color/banner_accent"
-        app:strokeWidth="1.5dp">
+        app:strokeColor="#334155"
+        app:strokeWidth="1dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="14dp"
             android:paddingVertical="12dp">
 
-            <ImageView
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:contentDescription="Download"
-                android:src="@android:drawable/stat_sys_download_done"
-                app:tint="@color/banner_accent" />
+            <FrameLayout
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/bg_badge"
+                android:backgroundTint="#10B981">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="Download"
+                    android:src="@drawable/ic_download"
+                    app:tint="#FFFFFF" />
+            </FrameLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -126,28 +162,41 @@
                     android:id="@+id/tvBannerTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/download_this_video"
-                    android:textColor="@android:color/white"
-                    android:textSize="15sp"
+                    android:text="Video ready to download"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tvBannerSubtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Tap to choose quality (up to 1080p) or Audio"
-                    android:textColor="#D1D5DB"
+                    android:text="Up to 1080p • Audio Only available"
+                    android:textColor="#94A3B8"
                     android:textSize="12sp" />
             </LinearLayout>
 
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_badge"
+                android:backgroundTint="#2563EB"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:text="Get"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
             <ImageButton
                 android:id="@+id/btnCloseBanner"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_marginStart="6dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Close banner"
                 android:src="@android:drawable/ic_menu_close_clear_cancel"
-                app:tint="#9CA3AF" />
+                app:tint="#64748B" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

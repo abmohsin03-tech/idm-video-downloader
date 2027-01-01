@@ -33,13 +33,13 @@ object QualityBottomSheet {
         rv.layoutManager = LinearLayoutManager(context)
 
         val primaryVideo = detectedVideos.first()
-        tvTitle.text = "Download Video"
-        tvSubtitle.text = primaryVideo.title.ifBlank { primaryVideo.url }
+        tvTitle.text = "Select Download Quality"
+        tvSubtitle.text = primaryVideo.title.ifBlank { "Choose video resolution or audio only" }
 
         val options = mutableListOf<QualityOption>()
         val adapter = QualityAdapter(options) { selected ->
             VideoDownloadManager.startDownload(context, selected)
-            Toast.makeText(context, "Download started: ${selected.label}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Downloading: ${selected.label}", Toast.LENGTH_SHORT).show()
             dialog.dismiss()
         }
         rv.adapter = adapter
@@ -58,25 +58,37 @@ object QualityBottomSheet {
     }
 
     private fun resolveOptions(detectedVideos: List<DetectedVideo>): List<QualityOption> {
-        val result = mutableListOf<QualityOption>()
+        val videoOptions = mutableListOf<QualityOption>()
+        var audioOption: QualityOption? = null
 
-        for (video in detectedVideos.take(4)) {
-            if (video.isHls) {
-                try {
-                    val req = VideoDownloadManager.buildRequest(
-                        video.url, video.cookie, video.userAgent, video.referer
-                    )
-                    val playlist = VideoDownloadManager.httpClient.newCall(req).execute().use { res ->
-                        if (res.isSuccessful) res.body?.string() else null
-                    }
-                    if (!playlist.isNullOrBlank()) {
-                        val variants = HlsParser.parseMasterPlaylist(playlist, video.url)
-                        if (variants.isNotEmpty()) {
-                            for (v in variants) {
-                                result.add(
+        // Pass 1: Try parsing HLS master playlists first to get real resolutions (up to 1080p)
+        for (video in detectedVideos.filter { it.isHls }) {
+            try {
+                val req = VideoDownloadManager.buildRequest(
+                    video.url, video.cookie, video.userAgent, video.referer
+                )
+                val playlist = VideoDownloadManager.httpClient.newCall(req).execute().use { res ->
+                    if (res.isSuccessful) res.body?.string() else null
+                }
+                if (!playlist.isNullOrBlank()) {
+                    val variants = HlsParser.parseMasterPlaylist(playlist, video.url)
+                    if (variants.isNotEmpty()) {
+                        // Sort from highest (1080p) to lowest for clean UX
+                        val sorted = variants.sortedByDescending { it.height }
+                        for (v in sorted) {
+                            val qualityTag = when {
+                                v.height >= 1080 -> "1080p Full HD"
+                                v.height >= 720 -> "720p HD"
+                                v.height >= 540 -> "540p Medium"
+                                v.height >= 360 -> "360p Standard"
+                                v.height > 0 -> "${v.height}p Data Saver"
+                                else -> v.resolutionLabel
+                            }
+                            if (videoOptions.none { it.label == qualityTag }) {
+                                videoOptions.add(
                                     QualityOption(
-                                        label = "${v.resolutionLabel} Video",
-                                        meta = "HLS Stream • up to 1080p",
+                                        label = qualityTag,
+                                        meta = "MP4 Video • Best quality up to 1080p",
                                         url = v.url,
                                         isHls = true,
                                         isAudioOnly = false,
@@ -88,33 +100,44 @@ object QualityBottomSheet {
                                     )
                                 )
                             }
-                            // Lowest bitrate variant as Audio-Only fallback option
-                            val lowest = variants.first()
-                            result.add(
-                                QualityOption(
-                                    label = "Audio Only",
-                                    meta = "M4A / Lowest stream audio",
-                                    url = lowest.url,
-                                    isHls = true,
-                                    isAudioOnly = true,
-                                    extension = "m4a",
-                                    cookie = video.cookie,
-                                    userAgent = video.userAgent,
-                                    referer = video.referer,
-                                    suggestedTitle = video.title
-                                )
+                        }
+                        if (audioOption == null) {
+                            val lowest = variants.minByOrNull { if (it.height > 0) it.height else Int.MAX_VALUE }
+                                ?: variants.first()
+                            audioOption = QualityOption(
+                                label = "Audio Only (M4A)",
+                                meta = "Smallest size • Audio stream",
+                                url = lowest.url,
+                                isHls = true,
+                                isAudioOnly = true,
+                                extension = "m4a",
+                                cookie = video.cookie,
+                                userAgent = video.userAgent,
+                                referer = video.referer,
+                                suggestedTitle = video.title
                             )
-                            continue
                         }
                     }
-                } catch (_: Exception) {
-                    // Fall through to single HLS option
                 }
+            } catch (_: Exception) {
+            }
+        }
 
-                result.add(
+        // If a master HLS playlist gave us real resolutions, skip redundant fallback HLS sub-playlists!
+        if (videoOptions.isNotEmpty()) {
+            val combined = mutableListOf<QualityOption>()
+            combined.addAll(videoOptions)
+            audioOption?.let { combined.add(it) }
+            return combined
+        }
+
+        // Pass 2: Direct MP4/WebM or single HLS stream fallback
+        for (video in detectedVideos.take(2)) {
+            if (video.isHls) {
+                videoOptions.add(
                     QualityOption(
-                        label = "HLS Video",
-                        meta = "Stream • M3U8",
+                        label = "Video (Auto Quality)",
+                        meta = "MP4 • Detected HLS stream",
                         url = video.url,
                         isHls = true,
                         isAudioOnly = false,
@@ -125,10 +148,10 @@ object QualityBottomSheet {
                         suggestedTitle = video.title
                     )
                 )
-                result.add(
-                    QualityOption(
-                        label = "Audio Only",
-                        meta = "M4A Audio Stream",
+                if (audioOption == null) {
+                    audioOption = QualityOption(
+                        label = "Audio Only (M4A)",
+                        meta = "Save audio stream only",
                         url = video.url,
                         isHls = true,
                         isAudioOnly = true,
@@ -138,7 +161,7 @@ object QualityBottomSheet {
                         referer = video.referer,
                         suggestedTitle = video.title
                     )
-                )
+                }
             } else {
                 var sizeText = "Direct Video"
                 try {
@@ -158,9 +181,9 @@ object QualityBottomSheet {
                     else -> "mp4"
                 }
 
-                result.add(
+                videoOptions.add(
                     QualityOption(
-                        label = "Video ($ext)".uppercase(),
+                        label = "Video (${ext.uppercase()})",
                         meta = "$sizeText • Direct Download",
                         url = video.url,
                         isHls = false,
@@ -172,10 +195,10 @@ object QualityBottomSheet {
                         suggestedTitle = video.title
                     )
                 )
-                result.add(
-                    QualityOption(
-                        label = "Audio Only",
-                        meta = "Save as M4A • $sizeText",
+                if (audioOption == null) {
+                    audioOption = QualityOption(
+                        label = "Audio Only (M4A)",
+                        meta = "Save as audio • $sizeText",
                         url = video.url,
                         isHls = false,
                         isAudioOnly = true,
@@ -185,11 +208,12 @@ object QualityBottomSheet {
                         referer = video.referer,
                         suggestedTitle = video.title
                     )
-                )
+                }
             }
         }
 
-        return result
+        audioOption?.let { videoOptions.add(it) }
+        return videoOptions
     }
 
     private class QualityAdapter(

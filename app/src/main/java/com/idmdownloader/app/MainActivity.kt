@@ -139,8 +139,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        binding.btnBack.setOnClickListener {
-            if (binding.webView.canGoBack()) binding.webView.goBack()
+        binding.btnHome.setOnClickListener {
+            loadInput("https://www.google.com")
         }
 
         binding.btnRefresh.setOnClickListener {
@@ -224,11 +224,8 @@ class MainActivity : AppCompatActivity() {
             binding.downloadBanner.visibility = View.GONE
             return
         }
-        binding.tvBannerTitle.text = if (detectedVideos.size == 1) {
-            getString(R.string.download_this_video)
-        } else {
-            "${getString(R.string.download_this_video)} (${detectedVideos.size})"
-        }
+        binding.tvBannerTitle.text = "Video ready to download"
+        binding.tvBannerSubtitle.text = "Up to 1080p • Audio Only available"
         binding.downloadBanner.visibility = View.VISIBLE
     }
 
