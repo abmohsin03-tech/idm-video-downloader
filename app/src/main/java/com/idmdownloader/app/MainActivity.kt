@@ -304,9 +304,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isLikelyVideoUrl(url: String): Boolean {
-        val lower = url.lowercase().substringBefore("?")
-        return lower.endsWith(".m3u8") || lower.endsWith(".mp4") || lower.endsWith(".webm") ||
-            lower.endsWith(".mov") || lower.endsWith(".m4v")
+        val lower = url.lowercase()
+        val path = lower.substringBefore("?")
+        if (path.endsWith(".m3u8") || path.endsWith(".mp4") || path.endsWith(".webm") ||
+            path.endsWith(".mov") || path.endsWith(".m4v")
+        ) {
+            return true
+        }
+        return lower.contains("googlevideo.com/videoplayback") ||
+            lower.contains("cdninstagram.com") ||
+            lower.contains("fbcdn.net") && lower.contains(".mp4")
     }
 
     private fun registerDetectedVideo(
@@ -344,17 +351,34 @@ class MainActivity : AppCompatActivity() {
     private fun injectVideoDetectorJs() {
         val js = """
             (function() {
+                if (window.__bravioVidScan) return;
+                window.__bravioVidScan = true;
+                function report(src) {
+                    if (!src) return;
+                    if (src.startsWith('http://') || src.startsWith('https://')) {
+                        window.StreamCatchBridge.onVideoFound(src);
+                    } else if (src.startsWith('blob:')) {
+                        window.StreamCatchBridge.onGenericVideoPlaying();
+                    }
+                }
                 function scan() {
                     var vids = document.querySelectorAll('video, source');
                     for (var i = 0; i < vids.length; i++) {
-                        var src = vids[i].currentSrc || vids[i].src;
-                        if (src && (src.startsWith('http://') || src.startsWith('https://'))) {
-                            window.StreamCatchBridge.onVideoFound(src);
+                        var v = vids[i];
+                        report(v.currentSrc || v.src);
+                        if (v.tagName === 'VIDEO' && !v.__bravioHooked) {
+                            v.__bravioHooked = true;
+                            v.addEventListener('play', function() {
+                                report(this.currentSrc || this.src || 'blob:playing');
+                            });
+                            v.addEventListener('loadedmetadata', function() {
+                                report(this.currentSrc || this.src);
+                            });
                         }
                     }
                 }
                 scan();
-                setTimeout(scan, 2000);
+                setInterval(scan, 2000);
             })();
         """.trimIndent()
         binding.webView.evaluateJavascript(js, null)
@@ -368,6 +392,17 @@ class MainActivity : AppCompatActivity() {
                     ?: CookieManager.getInstance().getCookie(currentPageUrl)
                 val ua = binding.webView.settings.userAgentString
                 registerDetectedVideo(src, cookie, ua, currentPageUrl)
+            }
+        }
+
+        @JavascriptInterface
+        fun onGenericVideoPlaying() {
+            runOnUiThread {
+                if (!bannerDismissedForPage) {
+                    binding.tvBannerTitle.text = getString(R.string.download_this_video)
+                    binding.tvBannerSubtitle.text = "Up to 1080p • Audio Only available"
+                    binding.downloadBanner.visibility = View.VISIBLE
+                }
             }
         }
     }
