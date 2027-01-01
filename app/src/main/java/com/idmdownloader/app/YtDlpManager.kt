@@ -149,10 +149,19 @@ object YtDlpManager {
         val suffix = "${option.label.replace(" ", "_")}_${System.currentTimeMillis() % 10000}"
         val template = File(outDir, "${baseName}_${suffix}.%(ext)s").absolutePath
 
+        val lowerUrl = option.url.lowercase()
+        val isYouTube = lowerUrl.contains("youtube.com") || lowerUrl.contains("youtu.be")
+
         val request = YoutubeDLRequest(option.url).apply {
             addOption("-o", template)
             addOption("--no-playlist")
-            addOption("--extractor-args", "youtube:player_client=android,web")
+            addOption("--no-check-certificates")
+            addOption("--no-warnings")
+            addOption("--referer", option.referer ?: option.url)
+            addOption("--user-agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36")
+            if (isYouTube) {
+                addOption("--extractor-args", "youtube:player_client=android,web")
+            }
             if (option.isAudioOnly) {
                 addOption("-x")
                 addOption("--audio-format", "mp3")
