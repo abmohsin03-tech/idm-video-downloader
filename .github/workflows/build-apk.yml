@@ -27,9 +27,12 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 
+      - name: Rename APK to Bravio.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Bravio.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: StreamCatch-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Bravio
+          path: app/build/outputs/apk/debug/Bravio.apk
           retention-days: 30
