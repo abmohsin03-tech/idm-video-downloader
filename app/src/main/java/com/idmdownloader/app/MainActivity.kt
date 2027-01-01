@@ -312,6 +312,24 @@ class MainActivity : AppCompatActivity() {
         )
         rvTabs.adapter = adapter
 
+        view.findViewById<MaterialButton>(R.id.btnOpenInChrome).setOnClickListener {
+            val url = binding.webView.url ?: currentPageUrl
+            if (url.isNotBlank()) {
+                try {
+                    val chromeIntent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).apply {
+                        setPackage("com.android.chrome")
+                    }
+                    startActivity(chromeIntent)
+                } catch (_: Exception) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            dialog.dismiss()
+        }
+
         view.findViewById<MaterialButton>(R.id.btnNewTab).setOnClickListener {
             tabs.add(BrowserTab(title = "Google", url = "https://www.google.com"))
             activeTabIndex = tabs.lastIndex
