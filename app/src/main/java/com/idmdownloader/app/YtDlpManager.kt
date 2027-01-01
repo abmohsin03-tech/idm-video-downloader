@@ -157,6 +157,11 @@ object YtDlpManager {
             addOption("--no-playlist")
             addOption("--no-check-certificates")
             addOption("--no-warnings")
+            addOption("--concurrent-fragments", "16")
+            addOption("--http-chunk-size", "10M")
+            addOption("--buffer-size", "64K")
+            addOption("--retries", "5")
+            addOption("--fragment-retries", "5")
             addOption("--referer", option.referer ?: option.url)
             addOption("--user-agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36")
             if (isYouTube) {
