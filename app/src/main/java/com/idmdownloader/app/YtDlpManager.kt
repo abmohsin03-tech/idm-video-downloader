@@ -128,6 +128,37 @@ object YtDlpManager {
         )
     }
 
+    private fun exportCookiesFile(context: Context, pageUrl: String): File? {
+        return try {
+            val cookieManager = android.webkit.CookieManager.getInstance()
+            val uri = android.net.Uri.parse(pageUrl)
+            val host = uri.host ?: return null
+            val rawCookies = cookieManager.getCookie(pageUrl)
+                ?: cookieManager.getCookie("https://$host")
+                ?: return null
+            if (rawCookies.isBlank()) return null
+
+            val domain = if (host.startsWith("www.")) host.removePrefix("www.") else host
+            val dotDomain = if (domain.startsWith(".")) domain else ".$domain"
+            val cookieFile = File(context.cacheDir, "bravio_cookies_${System.currentTimeMillis()}.txt")
+            val sb = StringBuilder("# Netscape HTTP Cookie File\n")
+            rawCookies.split(";").forEach { part ->
+                val trimmed = part.trim()
+                val eqIdx = trimmed.indexOf('=')
+                if (eqIdx > 0) {
+                    val name = trimmed.substring(0, eqIdx).trim()
+                    val value = trimmed.substring(eqIdx + 1).trim()
+                    sb.append(dotDomain).append("\tTRUE\t/\tTRUE\t0\t")
+                        .append(name).append("\t").append(value).append("\n")
+                }
+            }
+            cookieFile.writeText(sb.toString())
+            cookieFile
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun download(
         context: Context,
         item: DownloadItem,
@@ -150,8 +181,7 @@ object YtDlpManager {
         val suffix = "${option.label.replace(" ", "_")}_${System.currentTimeMillis() % 10000}"
         val template = File(outDir, "${baseName}_${suffix}.%(ext)s").absolutePath
 
-        val lowerUrl = option.url.lowercase()
-        val isYouTube = lowerUrl.contains("youtube.com") || lowerUrl.contains("youtu.be")
+        val cookieFile = exportCookiesFile(context, option.url)
 
         val request = YoutubeDLRequest(option.url).apply {
             addOption("-o", template)
@@ -165,6 +195,9 @@ object YtDlpManager {
             addOption("--fragment-retries", "5")
             addOption("--referer", option.referer ?: option.url)
             addOption("--user-agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36")
+            if (cookieFile != null && cookieFile.exists()) {
+                addOption("--cookies", cookieFile.absolutePath)
+            }
             if (option.isAudioOnly) {
                 addOption("-x")
                 addOption("--audio-format", "mp3")
@@ -175,14 +208,18 @@ object YtDlpManager {
             }
         }
 
-        YoutubeDL.getInstance().execute(request) { progress, etaInSeconds, line ->
-            val pct = progress.toInt().coerceIn(0, 100)
-            val status = if (etaInSeconds > 0) {
-                "Downloading • $pct% • ETA ${etaInSeconds}s"
-            } else {
-                "Downloading • $pct%"
+        try {
+            YoutubeDL.getInstance().execute(request) { progress, etaInSeconds, line ->
+                val pct = progress.toInt().coerceIn(0, 100)
+                val status = if (etaInSeconds > 0) {
+                    "Downloading • $pct% • ETA ${etaInSeconds}s"
+                } else {
+                    "Downloading • $pct%"
+                }
+                onProgress(pct, status)
             }
-            onProgress(pct, status)
+        } finally {
+            try { cookieFile?.delete() } catch (_: Exception) {}
         }
 
         val expectedExt = if (option.isAudioOnly) "mp3" else "mp4"
