@@ -140,8 +140,14 @@ class MainActivity : AppCompatActivity() {
 
         binding.webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                binding.progressBar.visibility = if (newProgress < 100) View.VISIBLE else View.GONE
+                val loading = newProgress < 100
+                binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
                 binding.progressBar.progress = newProgress
+                binding.omniboxSpinner.visibility = if (loading) View.VISIBLE else View.GONE
+                binding.ivSecurity.visibility = if (loading) View.GONE else View.VISIBLE
+                binding.btnRefresh.setImageResource(
+                    if (loading) R.drawable.ic_clear else R.drawable.ic_refresh
+                )
             }
 
             override fun onReceivedTitle(view: WebView?, title: String?) {
@@ -241,7 +247,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnRefresh.setOnClickListener {
-            binding.webView.reload()
+            if (binding.progressBar.visibility == View.VISIBLE) {
+                binding.webView.stopLoading()
+            } else {
+                binding.webView.reload()
+            }
         }
 
         binding.btnDownloads.setOnClickListener {
