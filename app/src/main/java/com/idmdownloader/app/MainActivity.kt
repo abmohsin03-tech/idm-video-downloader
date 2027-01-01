@@ -192,6 +192,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                binding.swipeRefresh.isRefreshing = false
                 CookieManager.getInstance().flush()
                 injectVideoDetectorJs()
             }
@@ -235,6 +236,15 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnTabs.setOnClickListener {
             showTabsSheet()
+        }
+
+        binding.swipeRefresh.setProgressBackgroundColorSchemeColor(android.graphics.Color.parseColor("#2B2B2B"))
+        binding.swipeRefresh.setColorSchemeColors(android.graphics.Color.parseColor("#3B82F6"))
+        binding.swipeRefresh.setOnRefreshListener {
+            binding.webView.reload()
+        }
+        binding.swipeRefresh.setOnChildScrollUpCallback { _, _ ->
+            binding.webView.scrollY > 0
         }
 
         binding.btnMenu.setOnClickListener { anchor ->
