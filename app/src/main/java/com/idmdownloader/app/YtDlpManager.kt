@@ -43,7 +43,8 @@ object YtDlpManager {
             (lower.contains("tiktok.com/") && lower.contains("/video/")) ||
             Regex("https?://(www\\.)?vimeo\\.com/\\d+").containsMatchIn(lower) ||
             (lower.contains("reddit.com/") && lower.contains("/comments/")) ||
-            (lower.contains("twitch.tv/videos/") || lower.contains("clips.twitch.tv/"))
+            (lower.contains("twitch.tv/videos/") || lower.contains("clips.twitch.tv/")) ||
+            (lower.contains("peertube") && lower.contains("/w/"))
     }
 
     fun buildStandardOptions(pageUrl: String, pageTitle: String): List<QualityOption> {
