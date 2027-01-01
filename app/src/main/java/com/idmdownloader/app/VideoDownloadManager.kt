@@ -104,14 +104,28 @@ object VideoDownloadManager {
         }
         scope.launch {
             try {
-                if (option.isHls) {
-                    downloadHls(appContext, item, option)
-                } else {
-                    downloadDirect(appContext, item, option)
+                when {
+                    option.isYtDlp -> {
+                        item.statusText = "Preparing yt-dlp…"
+                        notifyListeners()
+                        val file = YtDlpManager.download(appContext, item, option) { pct, status ->
+                            item.progress = pct
+                            item.statusText = status
+                            notifyListeners()
+                        }
+                        item.savedUri = Uri.fromFile(file).toString()
+                        item.savedMimeType = if (option.isAudioOnly) "audio/mpeg" else "video/mp4"
+                        item.progress = 100
+                        item.status = DownloadStatus.COMPLETED
+                        item.statusText = "Completed • ${formatBytes(file.length())} • Downloads/Bravio"
+                        notifyListeners()
+                    }
+                    option.isHls -> downloadHls(appContext, item, option)
+                    else -> downloadDirect(appContext, item, option)
                 }
             } catch (e: Exception) {
                 item.status = DownloadStatus.FAILED
-                item.statusText = "Failed: ${e.message?.take(60) ?: "Unknown error"}"
+                item.statusText = "Failed: ${e.message?.take(80) ?: "Unknown error"}"
                 notifyListeners()
             }
         }

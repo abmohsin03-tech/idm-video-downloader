@@ -1,0 +1,167 @@
+package com.idmdownloader.app
+
+import android.content.Context
+import android.os.Environment
+import com.yausername.ffmpeg.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+
+object YtDlpManager {
+
+    private val initialized = AtomicBoolean(false)
+
+    @Synchronized
+    fun ensureInit(context: Context) {
+        if (initialized.get()) return
+        val appContext = context.applicationContext
+        YoutubeDL.getInstance().init(appContext)
+        FFmpeg.getInstance().init(appContext)
+        initialized.set(true)
+    }
+
+    fun isSupportedPageUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        val lower = url.lowercase()
+        return (lower.contains("youtube.com/watch") ||
+            lower.contains("youtu.be/") ||
+            lower.contains("youtube.com/shorts/") ||
+            lower.contains("instagram.com/reel/") ||
+            lower.contains("instagram.com/p/") ||
+            lower.contains("instagram.com/tv/"))
+    }
+
+    fun buildStandardOptions(pageUrl: String, pageTitle: String): List<QualityOption> {
+        val cleanTitle = pageTitle
+            .replace(" - YouTube", "")
+            .replace("• Instagram", "")
+            .trim()
+            .ifBlank { "Bravio_Video" }
+
+        return listOf(
+            QualityOption(
+                label = "1080p Full HD",
+                meta = "MP4 • Best Video + Audio (merged)",
+                url = pageUrl,
+                isHls = false,
+                isAudioOnly = false,
+                extension = "mp4",
+                cookie = null,
+                userAgent = "Mozilla/5.0",
+                referer = pageUrl,
+                suggestedTitle = cleanTitle,
+                isYtDlp = true,
+                ytDlpFormatId = "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best"
+            ),
+            QualityOption(
+                label = "720p HD",
+                meta = "MP4 • Video + Audio",
+                url = pageUrl,
+                isHls = false,
+                isAudioOnly = false,
+                extension = "mp4",
+                cookie = null,
+                userAgent = "Mozilla/5.0",
+                referer = pageUrl,
+                suggestedTitle = cleanTitle,
+                isYtDlp = true,
+                ytDlpFormatId = "bestvideo[height<=720]+bestaudio/best[height<=720]/best"
+            ),
+            QualityOption(
+                label = "480p SD",
+                meta = "MP4 • Balanced Size",
+                url = pageUrl,
+                isHls = false,
+                isAudioOnly = false,
+                extension = "mp4",
+                cookie = null,
+                userAgent = "Mozilla/5.0",
+                referer = pageUrl,
+                suggestedTitle = cleanTitle,
+                isYtDlp = true,
+                ytDlpFormatId = "bestvideo[height<=480]+bestaudio/best[height<=480]/best"
+            ),
+            QualityOption(
+                label = "360p Standard",
+                meta = "MP4 • Low Data",
+                url = pageUrl,
+                isHls = false,
+                isAudioOnly = false,
+                extension = "mp4",
+                cookie = null,
+                userAgent = "Mozilla/5.0",
+                referer = pageUrl,
+                suggestedTitle = cleanTitle,
+                isYtDlp = true,
+                ytDlpFormatId = "bestvideo[height<=360]+bestaudio/best[height<=360]/best"
+            ),
+            QualityOption(
+                label = "Audio Only (MP3)",
+                meta = "MP3 • High Quality Audio",
+                url = pageUrl,
+                isHls = false,
+                isAudioOnly = true,
+                extension = "mp3",
+                cookie = null,
+                userAgent = "Mozilla/5.0",
+                referer = pageUrl,
+                suggestedTitle = cleanTitle,
+                isYtDlp = true,
+                ytDlpFormatId = "bestaudio/best"
+            )
+        )
+    }
+
+    fun download(
+        context: Context,
+        item: DownloadItem,
+        option: QualityOption,
+        onProgress: (Int, String) -> Unit
+    ): File {
+        ensureInit(context)
+
+        val outDir = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            "Bravio"
+        )
+        if (!outDir.exists()) outDir.mkdirs()
+
+        val baseName = option.suggestedTitle
+            .replace(Regex("[^a-zA-Z0-9._\\- ]"), "_")
+            .trim()
+            .ifBlank { "video" }
+            .take(50)
+        val suffix = "${option.label.replace(" ", "_")}_${System.currentTimeMillis() % 10000}"
+        val template = File(outDir, "${baseName}_${suffix}.%(ext)s").absolutePath
+
+        val request = YoutubeDLRequest(option.url).apply {
+            addOption("-o", template)
+            addOption("--no-playlist")
+            if (option.isAudioOnly) {
+                addOption("-x")
+                addOption("--audio-format", "mp3")
+                addOption("--audio-quality", "0")
+            } else {
+                addOption("-f", option.ytDlpFormatId ?: "best[height<=1080]/best")
+                addOption("--merge-output-format", "mp4")
+            }
+        }
+
+        YoutubeDL.getInstance().execute(request) { progress, etaInSeconds, line ->
+            val pct = progress.toInt().coerceIn(0, 100)
+            val status = if (etaInSeconds > 0) {
+                "Downloading • $pct% • ETA ${etaInSeconds}s"
+            } else {
+                "Downloading • $pct%"
+            }
+            onProgress(pct, status)
+        }
+
+        val expectedExt = if (option.isAudioOnly) "mp3" else "mp4"
+        val matching = outDir.listFiles()
+            ?.filter { it.name.startsWith("${baseName}_${suffix}") }
+            ?.maxByOrNull { it.lastModified() }
+        return matching ?: File(outDir, "${baseName}_${suffix}.$expectedExt")
+    }
+}

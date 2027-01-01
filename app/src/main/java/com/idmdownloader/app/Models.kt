@@ -20,7 +20,9 @@ data class QualityOption(
     val cookie: String?,
     val userAgent: String,
     val referer: String?,
-    val suggestedTitle: String
+    val suggestedTitle: String,
+    val isYtDlp: Boolean = false,
+    val ytDlpFormatId: String? = null
 )
 
 enum class DownloadStatus {

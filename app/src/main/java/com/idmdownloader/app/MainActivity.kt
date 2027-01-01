@@ -311,8 +311,7 @@ class MainActivity : AppCompatActivity() {
         ) {
             return true
         }
-        return lower.contains("googlevideo.com/videoplayback") ||
-            lower.contains("cdninstagram.com") ||
+        return lower.contains("cdninstagram.com") && lower.contains(".mp4") ||
             lower.contains("fbcdn.net") && lower.contains(".mp4")
     }
 
@@ -339,12 +338,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateBanner() {
-        if (detectedVideos.isEmpty() || bannerDismissedForPage) {
+        val pageUrl = binding.webView.url ?: currentPageUrl
+        val hasYtDlp = YtDlpManager.isSupportedPageUrl(pageUrl)
+        if ((detectedVideos.isEmpty() && !hasYtDlp) || bannerDismissedForPage) {
             binding.downloadBanner.visibility = View.GONE
             return
         }
         binding.tvBannerTitle.text = getString(R.string.download_this_video)
-        binding.tvBannerSubtitle.text = "Up to 1080p • Audio Only available"
+        binding.tvBannerSubtitle.text = if (hasYtDlp) {
+            "1080p • 720p • 480p • 360p • Audio (MP3)"
+        } else {
+            "Up to 1080p • Audio Only available"
+        }
         binding.downloadBanner.visibility = View.VISIBLE
     }
 

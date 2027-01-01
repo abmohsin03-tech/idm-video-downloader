@@ -19,6 +19,31 @@ import kotlinx.coroutines.withContext
 
 object QualityBottomSheet {
 
+    fun showYtDlp(context: Context, pageUrl: String, pageTitle: String) {
+        val dialog = BottomSheetDialog(context)
+        val view = LayoutInflater.from(context).inflate(R.layout.bottom_sheet_quality, null)
+        dialog.setContentView(view)
+
+        val tvTitle = view.findViewById<TextView>(R.id.tvSheetTitle)
+        val tvSubtitle = view.findViewById<TextView>(R.id.tvSheetSubtitle)
+        val progress = view.findViewById<ProgressBar>(R.id.sheetProgress)
+        val rv = view.findViewById<RecyclerView>(R.id.rvQualities)
+        rv.layoutManager = LinearLayoutManager(context)
+
+        tvTitle.text = "Select Download Quality"
+        tvSubtitle.text = pageTitle.ifBlank { pageUrl }
+        progress.visibility = View.GONE
+
+        val options = YtDlpManager.buildStandardOptions(pageUrl, pageTitle)
+        val adapter = QualityAdapter(options) { selected ->
+            VideoDownloadManager.startDownload(context, selected)
+            Toast.makeText(context, "Downloading: ${selected.label}", Toast.LENGTH_SHORT).show()
+            dialog.dismiss()
+        }
+        rv.adapter = adapter
+        dialog.show()
+    }
+
     fun show(context: Context, detectedVideos: List<DetectedVideo>) {
         if (detectedVideos.isEmpty()) return
 
