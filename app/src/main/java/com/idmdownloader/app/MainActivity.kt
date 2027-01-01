@@ -355,7 +355,7 @@ class MainActivity : AppCompatActivity() {
         dialog.setContentView(view)
 
         val rvTabs = view.findViewById<RecyclerView>(R.id.rvTabs)
-        rvTabs.layoutManager = LinearLayoutManager(this)
+        rvTabs.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, 2)
 
         lateinit var adapter: TabsAdapter
         adapter = TabsAdapter(
@@ -471,10 +471,23 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread { updateBanner() }
     }
 
+    private fun isLikelyHomeOrSearchPage(url: String): Boolean {
+        return try {
+            val uri = android.net.Uri.parse(url)
+            val path = (uri.path ?: "").lowercase().trimEnd('/')
+            path.isEmpty() || path == "/home" || path == "/trending" ||
+                path == "/search" || path == "/results" || path == "/videos/trending" ||
+                path == "/videos/recently-added"
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun updateBanner() {
         val pageUrl = binding.webView.url ?: currentPageUrl
         val hasYtDlp = YtDlpManager.isSupportedPageUrl(pageUrl)
-        if ((detectedVideos.isEmpty() && !hasYtDlp) || bannerDismissedForPage) {
+        val isHomeOrSearch = isLikelyHomeOrSearchPage(pageUrl)
+        if (isHomeOrSearch || (detectedVideos.isEmpty() && !hasYtDlp) || bannerDismissedForPage) {
             binding.downloadBanner.visibility = View.GONE
             return
         }
