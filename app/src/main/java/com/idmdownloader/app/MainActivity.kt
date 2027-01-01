@@ -145,9 +145,6 @@ class MainActivity : AppCompatActivity() {
                 binding.progressBar.progress = newProgress
                 binding.omniboxSpinner.visibility = if (loading) View.VISIBLE else View.GONE
                 binding.ivSecurity.visibility = if (loading) View.GONE else View.VISIBLE
-                binding.btnRefresh.setImageResource(
-                    if (loading) R.drawable.ic_clear else R.drawable.ic_refresh
-                )
             }
 
             override fun onReceivedTitle(view: WebView?, title: String?) {
@@ -236,26 +233,12 @@ class MainActivity : AppCompatActivity() {
             loadInput("https://www.google.com")
         }
 
-        binding.btnExtensions.setOnClickListener {
-            ExtensionsBottomSheet.show(this) {
-                binding.webView.reload()
-            }
-        }
-
         binding.btnTabs.setOnClickListener {
             showTabsSheet()
         }
 
-        binding.btnRefresh.setOnClickListener {
-            if (binding.progressBar.visibility == View.VISIBLE) {
-                binding.webView.stopLoading()
-            } else {
-                binding.webView.reload()
-            }
-        }
-
-        binding.btnDownloads.setOnClickListener {
-            startActivity(Intent(this, DownloadsActivity::class.java))
+        binding.btnMenu.setOnClickListener { anchor ->
+            showChromeMenuPopup(anchor)
         }
 
         binding.downloadBanner.setOnClickListener {
@@ -271,6 +254,95 @@ class MainActivity : AppCompatActivity() {
             bannerDismissedForPage = true
             binding.downloadBanner.visibility = View.GONE
         }
+    }
+
+    private fun showChromeMenuPopup(anchor: View) {
+        val popupView = LayoutInflater.from(this).inflate(R.layout.popup_chrome_menu, null)
+        val popup = android.widget.PopupWindow(
+            popupView,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        )
+        popup.elevation = 20f
+        popup.isOutsideTouchable = true
+
+        val btnBack = popupView.findViewById<ImageButton>(R.id.menuBtnBack)
+        val btnFwd = popupView.findViewById<ImageButton>(R.id.menuBtnForward)
+        val btnRefresh = popupView.findViewById<ImageButton>(R.id.menuBtnRefresh)
+
+        btnBack.alpha = if (binding.webView.canGoBack()) 1f else 0.4f
+        btnFwd.alpha = if (binding.webView.canGoForward()) 1f else 0.4f
+
+        btnBack.setOnClickListener {
+            if (binding.webView.canGoBack()) binding.webView.goBack()
+            popup.dismiss()
+        }
+        btnFwd.setOnClickListener {
+            if (binding.webView.canGoForward()) binding.webView.goForward()
+            popup.dismiss()
+        }
+        popupView.findViewById<ImageButton>(R.id.menuBtnDownloadsIcon).setOnClickListener {
+            startActivity(Intent(this, DownloadsActivity::class.java))
+            popup.dismiss()
+        }
+        popupView.findViewById<ImageButton>(R.id.menuBtnExtensionsIcon).setOnClickListener {
+            ExtensionsBottomSheet.show(this) { binding.webView.reload() }
+            popup.dismiss()
+        }
+        btnRefresh.setOnClickListener {
+            if (binding.progressBar.visibility == View.VISIBLE) {
+                binding.webView.stopLoading()
+            } else {
+                binding.webView.reload()
+            }
+            popup.dismiss()
+        }
+
+        popupView.findViewById<View>(R.id.menuItemNewTab).setOnClickListener {
+            tabs.add(BrowserTab(title = "Google", url = "https://www.google.com"))
+            activeTabIndex = tabs.lastIndex
+            updateTabCount()
+            loadInput("https://www.google.com")
+            popup.dismiss()
+        }
+        popupView.findViewById<View>(R.id.menuItemTabs).setOnClickListener {
+            showTabsSheet()
+            popup.dismiss()
+        }
+        popupView.findViewById<View>(R.id.menuItemDownloads).setOnClickListener {
+            startActivity(Intent(this, DownloadsActivity::class.java))
+            popup.dismiss()
+        }
+        popupView.findViewById<View>(R.id.menuItemExtensions).setOnClickListener {
+            ExtensionsBottomSheet.show(this) { binding.webView.reload() }
+            popup.dismiss()
+        }
+        popupView.findViewById<View>(R.id.menuItemClearData).setOnClickListener {
+            CookieManager.getInstance().removeAllCookies(null)
+            binding.webView.clearCache(true)
+            binding.webView.clearHistory()
+            android.widget.Toast.makeText(this, "Browsing data cleared", android.widget.Toast.LENGTH_SHORT).show()
+            popup.dismiss()
+        }
+        popupView.findViewById<View>(R.id.menuItemOpenChrome).setOnClickListener {
+            val url = binding.webView.url ?: currentPageUrl
+            if (url.isNotBlank()) {
+                try {
+                    val chromeIntent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).apply {
+                        setPackage("com.android.chrome")
+                    }
+                    startActivity(chromeIntent)
+                } catch (_: Exception) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                    } catch (_: Exception) {}
+                }
+            }
+            popup.dismiss()
+        }
+
+        popup.showAsDropDown(anchor, -480, -anchor.height + 16)
     }
 
     private fun updateTabCount() {
