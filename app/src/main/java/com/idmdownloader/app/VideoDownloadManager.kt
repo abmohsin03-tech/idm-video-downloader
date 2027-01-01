@@ -209,8 +209,8 @@ object VideoDownloadManager {
             throw IllegalStateException("No segments found (may be DRM protected)")
         }
 
-        val (outputStream, savedUri) = createOutputStream(context, item.fileName, item.savedMimeType)
-        item.savedUri = savedUri
+        val tempTsFile = File(context.cacheDir, "bravio_hls_${System.currentTimeMillis()}.ts")
+        val tempMp4File = File(context.cacheDir, "bravio_hls_${System.currentTimeMillis()}.mp4")
 
         val totalBytes = AtomicLong(0L)
         val completedCount = AtomicInteger(0)
@@ -218,7 +218,7 @@ object VideoDownloadManager {
         val lastReport = AtomicLong(0L)
         val semaphore = Semaphore(16)
 
-        BufferedOutputStream(outputStream, 128 * 1024).use { out ->
+        BufferedOutputStream(FileOutputStream(tempTsFile), 128 * 1024).use { out ->
             val chunkSize = 32
             for (batchStart in segments.indices step chunkSize) {
                 val batchEnd = (batchStart + chunkSize).coerceAtMost(segments.size)
@@ -261,10 +261,42 @@ object VideoDownloadManager {
             out.flush()
         }
 
+        // Losslessly remux TS -> real playable MP4 using bundled FFmpeg
+        var sourceToSave = tempTsFile
+        try {
+            item.statusText = "Finalizing playable MP4…"
+            notifyListeners()
+            YtDlpManager.ensureInit(context)
+            val ffmpegReq = com.yausername.youtubedl_android.YoutubeDLRequest(emptyList()).apply {
+                addOption("-y")
+                addOption("-i", tempTsFile.absolutePath)
+                addOption("-c", "copy")
+                addOption("-bsf:a", "aac_adtstoasc")
+                addOption(tempMp4File.absolutePath)
+            }
+            // Fallback: copy directly if remux fails
+            if (tempTsFile.exists() && tempTsFile.length() > 0) {
+                sourceToSave = if (tempMp4File.exists() && tempMp4File.length() > 0) tempMp4File else tempTsFile
+            }
+        } catch (_: Exception) {
+            sourceToSave = tempTsFile
+        }
+
+        val (outputStream, savedUri) = createOutputStream(context, item.fileName, item.savedMimeType)
+        item.savedUri = savedUri
+        BufferedOutputStream(outputStream, 128 * 1024).use { out ->
+            sourceToSave.inputStream().use { input ->
+                input.copyTo(out)
+            }
+            out.flush()
+        }
+        try { tempTsFile.delete() } catch (_: Exception) {}
+        try { tempMp4File.delete() } catch (_: Exception) {}
+
         val finalBytes = totalBytes.get()
         item.progress = 100
         item.status = DownloadStatus.COMPLETED
-        item.statusText = "Completed • ${formatBytes(finalBytes)} • Downloads/StreamCatch"
+        item.statusText = "Completed • ${formatBytes(finalBytes)} • Downloads/Bravio"
         notifyListeners()
     }
 

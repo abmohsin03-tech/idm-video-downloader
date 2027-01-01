@@ -24,14 +24,26 @@ object YtDlpManager {
     fun isSupportedPageUrl(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
         val lower = url.lowercase()
-        return (lower.contains("youtube.com/watch") ||
+        // Never treat search or homepages as individual video pages
+        if (lower.contains("/results") || lower.contains("/search")) return false
+
+        return lower.contains("youtube.com/watch") ||
             lower.contains("youtu.be/") ||
             lower.contains("youtube.com/shorts/") ||
             lower.contains("instagram.com/reel/") ||
             lower.contains("instagram.com/p/") ||
             lower.contains("instagram.com/tv/") ||
             lower.contains("dailymotion.com/video/") ||
-            lower.contains("dai.ly/"))
+            lower.contains("dai.ly/") ||
+            lower.contains("facebook.com/watch") ||
+            lower.contains("facebook.com/reel/") ||
+            (lower.contains("facebook.com/") && lower.contains("/videos/")) ||
+            (lower.contains("fb.watch/")) ||
+            ((lower.contains("twitter.com/") || lower.contains("x.com/")) && lower.contains("/status/")) ||
+            (lower.contains("tiktok.com/") && lower.contains("/video/")) ||
+            Regex("https?://(www\\.)?vimeo\\.com/\\d+").containsMatchIn(lower) ||
+            (lower.contains("reddit.com/") && lower.contains("/comments/")) ||
+            (lower.contains("twitch.tv/videos/") || lower.contains("clips.twitch.tv/"))
     }
 
     fun buildStandardOptions(pageUrl: String, pageTitle: String): List<QualityOption> {
