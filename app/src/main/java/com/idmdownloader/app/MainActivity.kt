@@ -131,6 +131,9 @@ class MainActivity : AppCompatActivity() {
             setSupportZoom(true)
             builtInZoomControls = true
             displayZoomControls = false
+            javaScriptCanOpenWindowsAutomatically = true
+            setSupportMultipleWindows(true)
+            userAgentString = userAgentString.replace("; wv", "")
         }
 
         binding.webView.addJavascriptInterface(VideoJsBridge(), "StreamCatchBridge")
@@ -146,6 +149,28 @@ class MainActivity : AppCompatActivity() {
                     currentPageTitle = title
                     tabs.getOrNull(activeTabIndex)?.title = title
                 }
+            }
+
+            override fun onCreateWindow(
+                view: WebView?,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: android.os.Message?
+            ): Boolean {
+                val newWebView = WebView(this@MainActivity)
+                newWebView.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(v: WebView?, request: WebResourceRequest?): Boolean {
+                        val url = request?.url?.toString()
+                        if (!url.isNullOrBlank()) {
+                            binding.webView.loadUrl(url)
+                        }
+                        return true
+                    }
+                }
+                val transport = resultMsg?.obj as? WebView.WebViewTransport
+                transport?.webView = newWebView
+                resultMsg?.sendToTarget()
+                return true
             }
         }
 
