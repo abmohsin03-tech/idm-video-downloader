@@ -81,6 +81,10 @@ object VideoDownloadManager {
         notifyListeners()
 
         val appContext = context.applicationContext
+        try {
+            DownloadService.start(appContext)
+        } catch (_: Exception) {
+        }
         scope.launch {
             try {
                 if (option.isHls) {
