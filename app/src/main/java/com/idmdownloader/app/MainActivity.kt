@@ -205,6 +205,12 @@ class MainActivity : AppCompatActivity() {
             loadInput("https://www.google.com")
         }
 
+        binding.btnExtensions.setOnClickListener {
+            ExtensionsBottomSheet.show(this) {
+                binding.webView.reload()
+            }
+        }
+
         binding.btnTabs.setOnClickListener {
             showTabsSheet()
         }
@@ -218,7 +224,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.downloadBanner.setOnClickListener {
-            if (detectedVideos.isNotEmpty()) {
+            val pageUrl = binding.webView.url ?: currentPageUrl
+            if (YtDlpManager.isSupportedPageUrl(pageUrl)) {
+                QualityBottomSheet.showYtDlp(this, pageUrl, currentPageTitle)
+            } else if (detectedVideos.isNotEmpty()) {
                 QualityBottomSheet.show(this, detectedVideos.toList())
             }
         }
@@ -362,8 +371,6 @@ class MainActivity : AppCompatActivity() {
                     if (!src) return;
                     if (src.startsWith('http://') || src.startsWith('https://')) {
                         window.StreamCatchBridge.onVideoFound(src);
-                    } else if (src.startsWith('blob:')) {
-                        window.StreamCatchBridge.onGenericVideoPlaying();
                     }
                 }
                 function scan() {
@@ -374,7 +381,7 @@ class MainActivity : AppCompatActivity() {
                         if (v.tagName === 'VIDEO' && !v.__bravioHooked) {
                             v.__bravioHooked = true;
                             v.addEventListener('play', function() {
-                                report(this.currentSrc || this.src || 'blob:playing');
+                                report(this.currentSrc || this.src);
                             });
                             v.addEventListener('loadedmetadata', function() {
                                 report(this.currentSrc || this.src);
@@ -397,17 +404,6 @@ class MainActivity : AppCompatActivity() {
                     ?: CookieManager.getInstance().getCookie(currentPageUrl)
                 val ua = binding.webView.settings.userAgentString
                 registerDetectedVideo(src, cookie, ua, currentPageUrl)
-            }
-        }
-
-        @JavascriptInterface
-        fun onGenericVideoPlaying() {
-            runOnUiThread {
-                if (!bannerDismissedForPage) {
-                    binding.tvBannerTitle.text = getString(R.string.download_this_video)
-                    binding.tvBannerSubtitle.text = "Up to 1080p • Audio Only available"
-                    binding.downloadBanner.visibility = View.VISIBLE
-                }
             }
         }
     }
