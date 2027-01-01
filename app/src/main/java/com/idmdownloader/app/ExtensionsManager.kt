@@ -164,13 +164,19 @@ object ExtensionsManager {
                     style.innerHTML = '.ytp-ad-module, .ytp-ad-overlay-container, ytd-ad-slot-renderer, ytm-ad-slot-renderer, ytm-promoted-sparkles-web-renderer, ytm-companion-slot-renderer, ytm-statement-banner-renderer, ytm-promoted-video-renderer, [id*="google_ads"], .ad-container, .adsbygoogle { display: none !important; }';
                     document.documentElement.appendChild(style);
                     setInterval(function() {
-                        var skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-skip-ad-button, .ytp-ad-skip-button-modern');
+                        var skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button-text, button[aria-label*="Skip ad"]');
                         if (skipBtn) skipBtn.click();
-                        var adShowing = document.querySelector('.ad-showing video');
-                        if (adShowing && isFinite(adShowing.duration)) {
-                            adShowing.currentTime = adShowing.duration;
+                        var adContainer = document.querySelector('.ad-showing, .ad-interrupting');
+                        if (adContainer) {
+                            var adVid = adContainer.querySelector('video') || document.querySelector('video');
+                            if (adVid) {
+                                adVid.muted = true;
+                                if (isFinite(adVid.duration) && adVid.duration > 0) {
+                                    adVid.currentTime = adVid.duration;
+                                }
+                            }
                         }
-                    }, 800);
+                    }, 400);
                 })();
                 """.trimIndent()
             ).append("\n")
