@@ -34,16 +34,16 @@ object VideoDownloadManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val dispatcher = Dispatcher().apply {
-        maxRequests = 32
-        maxRequestsPerHost = 16
+        maxRequests = 64
+        maxRequestsPerHost = 32
     }
 
     val httpClient: OkHttpClient = OkHttpClient.Builder()
         .dispatcher(dispatcher)
-        .connectionPool(ConnectionPool(16, 2, TimeUnit.MINUTES))
+        .connectionPool(ConnectionPool(32, 2, TimeUnit.MINUTES))
         .followRedirects(true)
         .followSslRedirects(true)
-        .connectTimeout(20, TimeUnit.SECONDS)
+        .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
         .build()
 
@@ -202,10 +202,10 @@ object VideoDownloadManager {
         val completedCount = AtomicInteger(0)
         val startTime = System.currentTimeMillis()
         val lastReport = AtomicLong(0L)
-        val semaphore = Semaphore(8)
+        val semaphore = Semaphore(16)
 
-        BufferedOutputStream(outputStream, 64 * 1024).use { out ->
-            val chunkSize = 16
+        BufferedOutputStream(outputStream, 128 * 1024).use { out ->
+            val chunkSize = 32
             for (batchStart in segments.indices step chunkSize) {
                 val batchEnd = (batchStart + chunkSize).coerceAtMost(segments.size)
                 val batch = segments.subList(batchStart, batchEnd)

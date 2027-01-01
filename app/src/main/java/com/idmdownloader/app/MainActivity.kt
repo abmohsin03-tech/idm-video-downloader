@@ -63,10 +63,7 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
-        val isDark = prefs.getBoolean("dark_mode", false)
-        AppCompatDelegate.setDefaultNightMode(
-            if (isDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-        )
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
 
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -206,15 +203,6 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnHome.setOnClickListener {
             loadInput("https://www.google.com")
-        }
-
-        binding.btnThemeToggle.setOnClickListener {
-            val currentlyDark = prefs.getBoolean("dark_mode", false)
-            val nextDark = !currentlyDark
-            prefs.edit().putBoolean("dark_mode", nextDark).apply()
-            AppCompatDelegate.setDefaultNightMode(
-                if (nextDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-            )
         }
 
         binding.btnTabs.setOnClickListener {
