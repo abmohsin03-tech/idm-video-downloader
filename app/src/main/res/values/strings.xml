@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">StreamCatch</string>
+    <string name="downloads_title">Downloads</string>
+    <string name="url_hint">Search or enter website URL…</string>
+    <string name="download_this_video">Download this video</string>
+    <string name="no_downloads">No downloads yet</string>
+</resources>
