@@ -9,25 +9,42 @@ import android.provider.MediaStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 object VideoDownloadManager {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    private val dispatcher = Dispatcher().apply {
+        maxRequests = 32
+        maxRequestsPerHost = 16
+    }
+
     val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .dispatcher(dispatcher)
+        .connectionPool(ConnectionPool(16, 2, TimeUnit.MINUTES))
         .followRedirects(true)
         .followSslRedirects(true)
-        .connectTimeout(25, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
         .build()
 
     val downloads = CopyOnWriteArrayList<DownloadItem>()
@@ -166,7 +183,7 @@ object VideoDownloadManager {
         }
     }
 
-    private fun downloadHls(context: Context, item: DownloadItem, option: QualityOption) {
+    private suspend fun downloadHls(context: Context, item: DownloadItem, option: QualityOption) {
         val playlistReq = buildRequest(option.url, option.cookie, option.userAgent, option.referer)
         val playlistText = httpClient.newCall(playlistReq).execute().use { res ->
             if (!res.isSuccessful) throw IllegalStateException("Playlist HTTP ${res.code}")
@@ -181,26 +198,59 @@ object VideoDownloadManager {
         val (outputStream, savedUri) = createOutputStream(context, item.fileName, item.savedMimeType)
         item.savedUri = savedUri
 
-        var totalBytes = 0L
-        outputStream.use { out ->
-            segments.forEachIndexed { index, segUrl ->
-                val segReq = buildRequest(segUrl, option.cookie, option.userAgent, option.referer)
-                httpClient.newCall(segReq).execute().use { segRes ->
-                    if (!segRes.isSuccessful) throw IllegalStateException("Segment ${index + 1} HTTP ${segRes.code}")
-                    val bytes = segRes.body?.byteStream()?.readBytes() ?: ByteArray(0)
-                    out.write(bytes)
-                    totalBytes += bytes.size
+        val totalBytes = AtomicLong(0L)
+        val completedCount = AtomicInteger(0)
+        val startTime = System.currentTimeMillis()
+        val lastReport = AtomicLong(0L)
+        val semaphore = Semaphore(8)
+
+        BufferedOutputStream(outputStream, 64 * 1024).use { out ->
+            val chunkSize = 16
+            for (batchStart in segments.indices step chunkSize) {
+                val batchEnd = (batchStart + chunkSize).coerceAtMost(segments.size)
+                val batch = segments.subList(batchStart, batchEnd)
+
+                val downloadedBatch = coroutineScope {
+                    batch.mapIndexed { offset, segUrl ->
+                        async(Dispatchers.IO) {
+                            semaphore.withPermit {
+                                val segReq = buildRequest(segUrl, option.cookie, option.userAgent, option.referer)
+                                val bytes = httpClient.newCall(segReq).execute().use { segRes ->
+                                    if (!segRes.isSuccessful) {
+                                        throw IllegalStateException("Segment ${batchStart + offset + 1} HTTP ${segRes.code}")
+                                    }
+                                    segRes.body?.byteStream()?.readBytes() ?: ByteArray(0)
+                                }
+                                val done = completedCount.incrementAndGet()
+                                val total = totalBytes.addAndGet(bytes.size.toLong())
+                                val now = System.currentTimeMillis()
+                                val prev = lastReport.get()
+                                if (now - prev > 250 || done == segments.size) {
+                                    lastReport.set(now)
+                                    val elapsedSec = ((now - startTime) / 1000.0).coerceAtLeast(0.1)
+                                    val speed = formatBytes((total / elapsedSec).toLong()) + "/s"
+                                    val pct = ((done * 100) / segments.size).coerceIn(0, 100)
+                                    item.progress = pct
+                                    item.statusText = "Downloading • $pct% • $speed (${formatBytes(total)})"
+                                    notifyListeners()
+                                }
+                                bytes
+                            }
+                        }
+                    }.awaitAll()
                 }
-                val pct = (((index + 1) * 100) / segments.size).coerceIn(0, 100)
-                item.progress = pct
-                item.statusText = "Downloading • $pct% (${index + 1}/${segments.size} parts • ${formatBytes(totalBytes)})"
-                notifyListeners()
+
+                for (segBytes in downloadedBatch) {
+                    out.write(segBytes)
+                }
             }
+            out.flush()
         }
 
+        val finalBytes = totalBytes.get()
         item.progress = 100
         item.status = DownloadStatus.COMPLETED
-        item.statusText = "Completed • ${formatBytes(totalBytes)} • Downloads/StreamCatch"
+        item.statusText = "Completed • ${formatBytes(finalBytes)} • Downloads/StreamCatch"
         notifyListeners()
     }
 
