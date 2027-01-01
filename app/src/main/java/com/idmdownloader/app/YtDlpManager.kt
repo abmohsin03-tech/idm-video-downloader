@@ -29,7 +29,9 @@ object YtDlpManager {
             lower.contains("youtube.com/shorts/") ||
             lower.contains("instagram.com/reel/") ||
             lower.contains("instagram.com/p/") ||
-            lower.contains("instagram.com/tv/"))
+            lower.contains("instagram.com/tv/") ||
+            lower.contains("dailymotion.com/video/") ||
+            lower.contains("dai.ly/"))
     }
 
     fun buildStandardOptions(pageUrl: String, pageTitle: String): List<QualityOption> {

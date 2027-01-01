@@ -74,6 +74,19 @@ class DownloadsActivity : AppCompatActivity() {
         rvDownloads.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
     }
 
+    private fun resolveShareableUri(uriStr: String): Uri {
+        val parsed = Uri.parse(uriStr)
+        return if (parsed.scheme == "file" && !parsed.path.isNullOrBlank()) {
+            androidx.core.content.FileProvider.getUriForFile(
+                this,
+                "${packageName}.fileprovider",
+                java.io.File(parsed.path!!)
+            )
+        } else {
+            parsed
+        }
+    }
+
     private fun openFile(item: DownloadItem) {
         val uriStr = item.savedUri
         if (uriStr.isNullOrBlank()) {
@@ -81,8 +94,9 @@ class DownloadsActivity : AppCompatActivity() {
             return
         }
         try {
+            val contentUri = resolveShareableUri(uriStr)
             val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(Uri.parse(uriStr), item.savedMimeType)
+                setDataAndType(contentUri, item.savedMimeType)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(intent)
@@ -98,9 +112,10 @@ class DownloadsActivity : AppCompatActivity() {
             return
         }
         try {
+            val contentUri = resolveShareableUri(uriStr)
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = item.savedMimeType
-                putExtra(Intent.EXTRA_STREAM, Uri.parse(uriStr))
+                putExtra(Intent.EXTRA_STREAM, contentUri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(Intent.createChooser(shareIntent, "Share via"))
